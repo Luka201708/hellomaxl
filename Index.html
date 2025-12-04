@@ -1,0 +1,391 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <title>Hello Max: A Choose-Your-Adventure</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <style>
+    :root { color-scheme: light dark; }
+    body {
+      font-family: system-ui, Segoe UI, Arial, sans-serif;
+      margin: 0; padding: 0;
+      background: #0f1226; color: #f1f1f1;
+    }
+    .app {
+      max-width: 800px; margin: 0 auto; padding: 24px;
+    }
+    .card {
+      background: #1a1f3b; border: 1px solid #2d3564;
+      border-radius: 16px; padding: 20px; box-shadow: 0 8px 24px rgba(0,0,0,0.35);
+    }
+    h1 { margin: 0 0 8px; font-size: 28px; }
+    .subtitle { margin: 0 0 16px; color: #aab3ff; }
+    .scene-text { white-space: pre-wrap; line-height: 1.6; margin-bottom: 18px; }
+    .choices { display: grid; gap: 10px; grid-template-columns: 1fr; }
+    button.choice {
+      background: #5660d6; color: #fff; border: none; padding: 12px 16px;
+      border-radius: 12px; cursor: pointer; font-weight: 600;
+      transition: transform .05s ease, filter .2s ease;
+    }
+    button.choice:hover { filter: brightness(1.1); }
+    button.choice:active { transform: scale(0.98); }
+    .hud {
+      display: flex; gap: 12px; flex-wrap: wrap; margin-bottom: 16px;
+      color: #cfd6ff; font-size: 14px;
+    }
+    .pill {
+      background: #2a3165; border: 1px solid #3a4290; padding: 6px 10px; border-radius: 999px;
+    }
+    .footer { margin-top: 16px; font-size: 12px; color: #8b93dd; }
+    .restart {
+      margin-top: 16px; display: inline-block; background: #2a3165; color: #dfe3ff;
+      border: 1px solid #3a4290; padding: 10px 14px; border-radius: 10px; cursor: pointer;
+    }
+  </style>
+</head>
+<body>
+  <div class="app">
+    <div class="card">
+      <h1>Hello Max</h1>
+      <p class="subtitle">A mini choose-your-own-adventure story game</p>
+
+      <div class="hud">
+        <span class="pill" id="locationPill">Location: —</span>
+        <span class="pill" id="moodPill">Max’s mood: —</span>
+        <span class="pill" id="itemsPill">Items: —</span>
+      </div>
+
+      <div class="scene-text" id="sceneText"></div>
+      <div class="choices" id="choices"></div>
+      <button class="restart" id="restartBtn" style="display:none;">Restart</button>
+
+      <p class="footer">Tip: You can customize scenes, choices, and outcomes in the "gameData" section below.</p>
+    </div>
+  </div>
+
+  <script>
+    // ——— GAME DATA ———
+    const gameData = {
+      title: "Hello Max",
+      start: "intro",
+      scenes: {
+        intro: {
+          location: "Front gates",
+          mood: "Curious",
+          text:
+`It’s the first bell. Max stands at the front gates, eyeing the school like it’s a quest hub.
+Rumor says a secret note is hidden somewhere today. It could change everything—or just be a cafeteria coupon.
+
+Where should Max start?`,
+          choices: [
+            { label: "Head to the library", next: "library" },
+            { label: "Investigate the cafeteria", next: "cafeteria" },
+            { label: "Check the lost-and-found", next: "lostAndFound" }
+          ]
+        },
+
+        library: {
+          location: "School library",
+          mood: "Focused",
+          text:
+`Rows of quiet shelves. The librarian nods. A sliver of paper peeks out from a mystery book.
+It reads: “Find the blue door. Knock twice. Ask for Max.” That’s… his name.
+
+What now?`,
+          choices: [
+            { label: "Search for a blue door in the east wing", next: "blueDoorEast" },
+            { label: "Ask the librarian about the note", next: "askLibrarian" },
+            { label: "Pocket the note and head to the cafeteria", next: "cafeteria", addItem: "Mysterious note" }
+          ]
+        },
+
+        cafeteria: {
+          location: "Cafeteria",
+          mood: "Hungry",
+          text:
+`Sizzle, chatter, and a suspiciously glowing smoothie. A janitor whispers:
+“Blue door’s real. But only opens for those who carry the right clue.”
+
+Max scans the room.`,
+          choices: [
+            { label: "Trade a cookie for information", next: "cookieTrade", addItem: "Cookie" },
+            { label: "Inspect the glowing smoothie", next: "smoothie" },
+            { label: "Return to the hallway to hunt for blue doors", next: "blueDoorHall" }
+          ]
+        },
+
+        lostAndFound: {
+          location: "Lost-and-found",
+          mood: "Optimistic",
+          text:
+`A bin of scarves, one roller skate, and a badge marked “Door Friend.”
+Maybe this is the ‘right clue’ the janitor mentioned.`,
+          choices: [
+            { label: "Take the Door Friend badge", next: "badgeTaken", addItem: "Door Friend badge" },
+            { label: "Leave it and head to the library", next: "library" }
+          ]
+        },
+
+        askLibrarian: {
+          location: "Library desk",
+          mood: "Alert",
+          text:
+`The librarian lowers her voice: “Blue door moves daily. Today? East wing, near the lab.
+If it asks who you are, say ‘Max—with a note.’”`,
+          choices: [
+            { label: "Sprint to the east wing", next: "blueDoorEast" },
+            { label: "Calmly walk to avoid attention", next: "blueDoorEast" }
+          ]
+        },
+
+        blueDoorHall: {
+          location: "Main hallway",
+          mood: "Determined",
+          text:
+`Two blue doors. One has faint fingerprints. The other hums softly.
+A small sign reads: “Only opens for those prepared.”`,
+          choices: [
+            { label: "Knock twice on the humming door", next: "hummingDoor" },
+            { label: "Try the fingerprint door", next: "fingerprintDoor" }
+          ]
+        },
+
+        blueDoorEast: {
+          location: "East wing lab corridor",
+          mood: "Excited",
+          text:
+`There it is: a blue door with tiny stars. A plaque says: “Who seeks entry?”
+A whisper from the plaque: “State your name and show a clue.”`,
+          choices: [
+            { label: "Say: ‘I’m Max—with a note.’", next: "doorTestNote" },
+            { label: "Show the Door Friend badge", next: "doorTestBadge" },
+            { label: "Knock twice and wait", next: "doorKnock" }
+          ],
+          requiresItemHint: "Bring either the note or the badge to improve success."
+        },
+
+        doorTestNote: {
+          location: "Blue door threshold",
+          mood: "Hopeful",
+          text:
+`Max presents the mysterious note. The stars brighten. “Verified,” the plaque whispers.
+The door clicks open to a hidden commons.`,
+          choices: [
+            { label: "Enter the hidden commons", next: "commons" }
+          ],
+          requiresItem: "Mysterious note",
+          failNext: "doorFail"
+        },
+
+        doorTestBadge: {
+          location: "Blue door threshold",
+          mood: "Hopeful",
+          text:
+`Max pins the Door Friend badge. The plaque hums: “Ally detected.”
+The door slides open with a soft chime.`,
+          choices: [
+            { label: "Enter the hidden commons", next: "commons" }
+          ],
+          requiresItem: "Door Friend badge",
+          failNext: "doorFail"
+        },
+
+        doorKnock: {
+          location: "Blue door",
+          mood: "Unsure",
+          text:
+`Knock. Knock. Silence. A soft reply: “Credentials?”
+Looks like you need a note or badge.`,
+          choices: [
+            { label: "Search another area for clues", next: "blueDoorHall" },
+            { label: "Return to library to investigate more", next: "library" }
+          ]
+        },
+
+        cookieTrade: {
+          location: "Cafeteria corner",
+          mood: "Sneaky",
+          text:
+`Max trades a cookie. The janitor grins: “Badge works. Note works. Smoothie does NOT work.”
+He points toward the east wing.`,
+          choices: [
+            { label: "Head for the blue door", next: "blueDoorEast" },
+            { label: "Grab the glowing smoothie anyway", next: "smoothie", addItem: "Glowing smoothie" }
+          ]
+        },
+
+        smoothie: {
+          location: "Cafeteria counter",
+          mood: "Bold",
+          text:
+`Max inspects the smoothie. It glows, smells like blueberries, and hums in C major.
+It’s cool, but probably not a valid credential.`,
+          choices: [
+            { label: "Pocket it and leave", next: "blueDoorHall", addItem: "Glowing smoothie" },
+            { label: "Offer it to the humming door", next: "hummingDoor" }
+          ]
+        },
+
+        hummingDoor: {
+          location: "Humming blue door",
+          mood: "Curious",
+          text:
+`The humming door vibrates in rhythm with the smoothie. It lights up…
+then shows a polite message: “Thank you for the tune. Credentials still required.”`,
+          choices: [
+            { label: "Look for real credentials", next: "lostAndFound" },
+            { label: "Try the fingerprint door", next: "fingerprintDoor" }
+          ]
+        },
+
+        fingerprintDoor: {
+          location: "Fingerprint blue door",
+          mood: "Cautious",
+          text:
+`A scanner flickers. Max places a hand. The scanner shows a doodle of a badge.
+Message: “Friends have badges.”`,
+          choices: [
+            { label: "Go find that badge", next: "lostAndFound" },
+            { label: "Head back to the library for clues", next: "library" }
+          ]
+        },
+
+        badgeTaken: {
+          location: "Lost-and-found",
+          mood: "Proud",
+          text:
+`Badge acquired. It’s slightly shiny. Feels official enough for a talking door.`,
+          choices: [
+            { label: "Return to the blue door", next: "blueDoorEast" }
+          ]
+        },
+
+        doorFail: {
+          location: "Blue door (closed)",
+          mood: "Disappointed",
+          text:
+`The door dims. “Access denied.” Maybe bring a better clue.`,
+          choices: [
+            { label: "Search for credentials", next: "lostAndFound" },
+            { label: "Re-check the library hint", next: "library" }
+          ]
+        },
+
+        commons: {
+          location: "Hidden commons",
+          mood: "Triumphant",
+          text:
+`Max steps into a cozy hidden room. A circle of students waves.
+A banner reads: “Welcome, Max. You found us.”
+
+A notebook awaits on a pedestal.`,
+          choices: [
+            { label: "Open the notebook", next: "endingNotebook" },
+            { label: "Chat with the circle", next: "endingCircle" }
+          ]
+        },
+
+        endingNotebook: {
+          location: "Hidden commons",
+          mood: "Inspired",
+          text:
+`Inside: maps, puzzles, and a promise of more doors. Max signs his name.
+New questline unlocked: Door Friend Society.`,
+          choices: [
+            { label: "Play again", next: "intro", restart: true }
+          ]
+        },
+
+        endingCircle: {
+          location: "Hidden commons",
+          mood: "Connected",
+          text:
+`They cheer. “Every day the door moves. Bring new friends. Share clues.”
+Max smiles, pockets the note, and plans the next adventure.`,
+          choices: [
+            { label: "Play again", next: "intro", restart: true }
+          ]
+        }
+      }
+    };
+
+    // ——— GAME ENGINE ———
+    const state = {
+      sceneId: gameData.start,
+      items: new Set(),
+      mood: "—",
+      location: "—",
+    };
+
+    const sceneTextEl = document.getElementById("sceneText");
+    const choicesEl = document.getElementById("choices");
+    const locationPill = document.getElementById("locationPill");
+    const moodPill = document.getElementById("moodPill");
+    const itemsPill = document.getElementById("itemsPill");
+    const restartBtn = document.getElementById("restartBtn");
+
+    function setScene(id) {
+      const scene = gameData.scenes[id];
+      state.sceneId = id;
+      state.location = scene.location || state.location;
+      state.mood = scene.mood || state.mood;
+
+      locationPill.textContent = `Location: ${state.location}`;
+      moodPill.textContent = `Max’s mood: ${state.mood}`;
+      itemsPill.textContent = `Items: ${[...state.items].length ? [...state.items].join(", ") : "—"}`;
+
+      sceneTextEl.textContent = scene.text;
+      restartBtn.style.display = scene.choices?.some(c => c.restart) ? "inline-block" : "none";
+
+      // Build choices
+      choicesEl.innerHTML = "";
+      (scene.choices || []).forEach(choice => {
+        const btn = document.createElement("button");
+        btn.className = "choice";
+        let label = choice.label;
+
+        // Show helpful hint if scene requires an item
+        const requires = scene.requiresItem;
+        if (requires && !state.items.has(requires)) {
+          label += " (might fail)";
+        }
+
+        btn.textContent = label;
+        btn.addEventListener("click", () => {
+          if (choice.addItem) state.items.add(choice.addItem);
+
+          const targetScene = (() => {
+            if (scene.requiresItem) {
+              return state.items.has(scene.requiresItem) ? choice.next : (scene.failNext || choice.next);
+            }
+            return choice.next;
+          })();
+
+          // Restart logic
+          if (choice.restart) {
+            resetGame();
+            return;
+          }
+
+          setScene(targetScene);
+        });
+        choicesEl.appendChild(btn);
+      });
+    }
+
+    function resetGame() {
+      state.sceneId = gameData.start;
+      state.items = new Set();
+      state.mood = "—";
+      state.location = "—";
+      setScene(gameData.start);
+    }
+
+    // Start game
+    setScene(gameData.start);
+
+    // Optional manual restart button
+    restartBtn.addEventListener("click", resetGame);
+  </script>
+</body>
+</html>
